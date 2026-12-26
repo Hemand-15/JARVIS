@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="access_description">Lets JARVIS read what is on the screen, take a screenshot, and tap or type in other apps when you ask it to.</string>
+</resources>
