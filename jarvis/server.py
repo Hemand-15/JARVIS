@@ -18,8 +18,9 @@ from .config import ROOT
 from .creations import CONTENT_TYPE
 from .tools import KNOWN_ERRORS
 
-log = logging.getLogger("clark.server")
+log = logging.getLogger("jarvis.server")
 WEB = ROOT / "web"
+REACT_DIST = ROOT / "react" / "dist"   # built React PWA app, served instead of web/ when present
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
           "/app.js": ("app.js", "text/javascript"),
           "/ball.js": ("ball.js", "text/javascript"),
@@ -53,7 +54,7 @@ class Auth:
 
     def __init__(self, code: str, now=time.time):
         self.code, self.now = code, now
-        self._key = hashlib.sha256(("clark-session|" + code).encode()).digest()
+        self._key = hashlib.sha256(("jarvis-session|" + code).encode()).digest()
         self._fails: list[float] = []
 
     @property
@@ -72,7 +73,7 @@ class Auth:
             return True
         for part in (cookie_header or "").split(";"):
             name, _, value = part.strip().partition("=")
-            if name == "clark_auth":
+            if name == "jarvis_auth":
                 stamp, _, signature = value.partition(".")
                 if stamp.isdigit() and int(stamp) > self.now() and hmac.compare_digest(
                         signature, self._sign(int(stamp))):
@@ -139,6 +140,17 @@ class Api:
             ("POST", r"/api/diet/log", self.log_meal),
             ("DELETE", r"/api/diet/meals/(\d+)", lambda q, b, i: app.diet.delete_meal(i)),
             ("POST", r"/api/diet/plan", lambda q, b: app.diet.plan(str(b.get("notes", "")))),
+            ("GET", r"/api/pomodoro", lambda q, b: app.pomodoro.status()),
+            ("POST", r"/api/pomodoro/start", self.pomodoro_start),
+            ("POST", r"/api/pomodoro/pause", lambda q, b: app.pomodoro.pause()),
+            ("POST", r"/api/pomodoro/resume", lambda q, b: app.pomodoro.resume()),
+            ("POST", r"/api/pomodoro/stop", lambda q, b: app.pomodoro.stop()),
+            ("GET", r"/api/tasks", lambda q, b: app.tasks.list_tasks(q.get("status", "open"))),
+            ("POST", r"/api/tasks", lambda q, b: app.tasks.add(
+                str(b.get("title", "")), str(b.get("notes", "")), b.get("due") or None,
+                str(b.get("priority", "normal")))),
+            ("POST", r"/api/tasks/(\d+)/complete", lambda q, b, i: app.tasks.complete(i)),
+            ("DELETE", r"/api/tasks/(\d+)", lambda q, b, i: app.tasks.delete(i)),
             ("GET", r"/api/ui", lambda q, b: app.ui()),
             ("POST", r"/api/ui", lambda q, b: app.set_ui(b)),
             ("GET", r"/api/settings", lambda q, b: app.key_status()),
@@ -180,9 +192,15 @@ class Api:
         return self.app.diet.add_meal(body.get("name"), body.get("calories"), body.get("protein_g", 0),
                                       body.get("carbs_g", 0), body.get("fat_g", 0))
 
+    def pomodoro_start(self, query, body):
+        return self.app.pomodoro.start(
+            str(body.get("label", "")), body.get("focus_minutes") or 25,
+            body.get("break_minutes") if body.get("break_minutes") is not None else 5,
+            body.get("cycles") or 4)
+
     def save_keys(self, query, body):
         allowed = ("GEMINI_API_KEY", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET",
-                   "CLARK_VOICE_ID", "EMAIL_ADDRESS", "EMAIL_APP_PASSWORD", "SMTP_HOST")
+                   "JARVIS_VOICE_ID", "EMAIL_ADDRESS", "EMAIL_APP_PASSWORD", "SMTP_HOST")
         unknown = [k for k in body if k not in allowed]
         if unknown:
             raise ValueError("Unknown setting.")
@@ -244,6 +262,13 @@ class Api:
         return self.scheduler.market_update() or {"summary": "An update is already running."}
 
     def notifications(self, query, body):
+        # Advance timers/reminders on every poll too, so they fire even if the
+        # background scheduler thread is not running in this deployment.
+        try:
+            self.app.planner.collect_due()
+            self.app.pomodoro.tick()
+        except Exception:
+            log.exception("timer tick on notification poll failed")
         after = query.get("after", "")
         if after.isdigit():
             rows = self.app.store.query(
@@ -288,7 +313,7 @@ class Api:
         s = self.app.settings
         if not s.livekit_ready:
             raise ValueError("The LiveKit keys are not set. Paste them under Settings.")
-        room = f"clark-{'g-' if body.get('greeted') else ''}{secrets.token_hex(5)}"
+        room = f"jarvis-{'g-' if body.get('greeted') else ''}{secrets.token_hex(5)}"
         return {"url": s.livekit_url, "room": room,
                 "token": livekit_token(s.livekit_key, s.livekit_secret, room, "boss")}
 
@@ -298,7 +323,7 @@ def make_server(app, scheduler, port: int | None = None) -> ThreadingHTTPServer:
     auth = Auth(app.settings.access_code)
     public_hosts = set(app.settings.public_hosts)
     if app.settings.host not in ("127.0.0.1", "localhost") and not auth.required:
-        raise ValueError("A hosted JARVIS must have CLARK_ACCESS_CODE set, or anyone could use it.")
+        raise ValueError("A hosted JARVIS must have JARVIS_ACCESS_CODE set, or anyone could use it.")
     # A hosted install may be reached under any address its host gives it, because every request
     # needs the signed login cookie anyway (and cookies are SameSite=Strict).
     allow_any_host = (auth.required and app.settings.host not in ("127.0.0.1", "localhost")
@@ -377,7 +402,7 @@ def make_server(app, scheduler, port: int | None = None) -> ThreadingHTTPServer:
                     left -= len(chunk)
 
         def _login(self):
-            if self.headers.get("X-Clark") != "1":
+            if self.headers.get("X-Jarvis") != "1":
                 return self._json({"error": "Forbidden"}, 403)
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -393,7 +418,7 @@ def make_server(app, scheduler, port: int | None = None) -> ThreadingHTTPServer:
                 flags += "; Secure"
             payload = json.dumps({"ok": True}).encode()
             self._headers(200, "application/json; charset=utf-8", len(payload),
-                          {"Set-Cookie": f"clark_auth={auth.cookie_value()}{flags}"})
+                          {"Set-Cookie": f"jarvis_auth={auth.cookie_value()}{flags}"})
             self.wfile.write(payload)
 
         def _handle(self, method: str):
@@ -401,6 +426,29 @@ def make_server(app, scheduler, port: int | None = None) -> ThreadingHTTPServer:
                 return self._json({"error": "Forbidden"}, 403)
             parts = urllib.parse.urlsplit(self.path)
             query = {k: v[0] for k, v in urllib.parse.parse_qs(parts.query).items()}
+            if method == "GET" and parts.path == "/classic":   # the original web/ interface, still kept
+                try:
+                    data = (WEB / "index.html").read_bytes()
+                except OSError:
+                    return self._json({"error": "Not found"}, 404)
+                self._headers(200, "text/html; charset=utf-8", len(data), {"Cache-Control": "no-cache"})
+                self.wfile.write(data)
+                return
+            if method == "GET" and REACT_DIST.is_dir() and (REACT_DIST / "index.html").is_file():
+                # The built React app (react/dist), when present, is the page JARVIS serves.
+                rel = "index.html" if parts.path == "/" else parts.path.lstrip("/")
+                if rel == "index.html" or rel.startswith("assets/") or rel in (
+                        "manifest.webmanifest", "sw.js", "viewer.js", "icon-192.png", "icon-512.png"):
+                    target = (REACT_DIST / rel).resolve()
+                    if target.is_file() and REACT_DIST.resolve() in target.parents:
+                        kind = {".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+                                ".png": "image/png", ".webmanifest": "application/manifest+json",
+                                ".json": "application/json"}.get(target.suffix, "application/octet-stream")
+                        data = target.read_bytes()
+                        self._headers(200, f"{kind}; charset=utf-8" if kind.startswith(("text", "application/json")) else kind,
+                                      len(data), {"Cache-Control": "no-cache"})
+                        self.wfile.write(data)
+                        return
             if method == "GET" and parts.path in STATIC:      # the page itself is public; its data is not
                 name, kind = STATIC[parts.path]
                 try:
@@ -424,7 +472,7 @@ def make_server(app, scheduler, port: int | None = None) -> ThreadingHTTPServer:
             body = {}
             if method != "GET":
                 # A custom header means other websites can't send this without permission.
-                if self.headers.get("X-Clark") != "1":
+                if self.headers.get("X-Jarvis") != "1":
                     return self._json({"error": "Forbidden"}, 403)
                 try:
                     length = int(self.headers.get("Content-Length") or 0)

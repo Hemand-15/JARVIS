@@ -49,15 +49,15 @@ class Settings:
     def _get(self, key: str, default: str = "") -> str:
         if key in self._overrides:
             return self._overrides[key]
-        if key.startswith("CLARK_"):          # JARVIS_ names work too, and win
-            return os.getenv("JARVIS_" + key[6:], "") or os.getenv(key, "") or default
+        if key.startswith("JARVIS_"):          # old CLARK_ names in .env still work as fallback
+            return os.getenv(key, "") or os.getenv("CLARK_" + key[7:], "") or default
         return os.getenv(key, "") or default
 
     @property
     def mode(self) -> str:
         """desktop: this Windows/Mac computer. phone: JARVIS runs inside Termux on an Android phone
         and controls it. cloud: JARVIS is hosted for a phone browser and touches no device."""
-        wanted = self._get("CLARK_MODE").lower()
+        wanted = self._get("JARVIS_MODE").lower()
         if wanted in ("desktop", "phone", "cloud"):
             return wanted
         if os.getenv("TERMUX_VERSION") or "com.termux" in os.getenv("PREFIX", ""):
@@ -67,20 +67,20 @@ class Settings:
     @property
     def phone_remote(self) -> bool:
         """True when a hosted JARVIS controls the phone through the JARVIS Android app."""
-        return self._get("CLARK_PHONE").lower() == "remote"
+        return self._get("JARVIS_PHONE").lower() == "remote"
 
     @property
     def host(self) -> str:
-        return self._get("CLARK_HOST", "127.0.0.1")
+        return self._get("JARVIS_HOST", "127.0.0.1")
 
     @property
     def public_hosts(self) -> list[str]:
         """Extra host names the server answers to (the hosted address of a cloud install)."""
-        return [h.strip().lower() for h in self._get("CLARK_PUBLIC_HOSTS").split(",") if h.strip()]
+        return [h.strip().lower() for h in self._get("JARVIS_PUBLIC_HOSTS").split(",") if h.strip()]
 
     @property
     def access_code(self) -> str:
-        return self._get("CLARK_ACCESS_CODE")
+        return self._get("JARVIS_ACCESS_CODE")
 
     @property
     def email_address(self) -> str:
@@ -103,7 +103,7 @@ class Settings:
 
     @property
     def default_country(self) -> str:
-        return self._get("CLARK_COUNTRY_CODE", "91")
+        return self._get("JARVIS_COUNTRY_CODE", "91")
 
     @property
     def gemini_key(self) -> str:
@@ -111,7 +111,7 @@ class Settings:
 
     @property
     def image_model(self) -> str:
-        return self._get("CLARK_IMAGE_MODEL") or "gemini-2.5-flash-image"
+        return self._get("JARVIS_IMAGE_MODEL") or "gemini-2.5-flash-image"
 
     @property
     def gemini_url(self) -> str:
@@ -119,61 +119,66 @@ class Settings:
 
     @property
     def model(self) -> str:
-        # A current free-tier model. CLARK_MODEL can name another one.
-        return self._get("CLARK_MODEL", "gemini-3.8-flash")
+        # A current free-tier model. JARVIS_MODEL can name another one.
+        return self._get("JARVIS_MODEL", "gemini-3.8-flash")
 
     @property
     def fallback_models(self) -> list[str]:
-        raw = self._get("CLARK_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemini-3.1-flash-lite")
+        raw = self._get("JARVIS_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemini-3.1-flash-lite")
         return [m.strip() for m in raw.split(",") if m.strip()]
 
     @property
     def effort(self) -> str:
         """How hard the model thinks before answering: minimal, low, medium or high."""
-        return self._get("CLARK_EFFORT", "medium")
+        return self._get("JARVIS_EFFORT", "medium")
+
+    @property
+    def offline(self) -> bool:
+        """JARVIS_OFFLINE=1 forces local commands only: no Gemini, no web, no MCP."""
+        return self._get("JARVIS_OFFLINE").strip().lower() in ("1", "true", "yes", "on")
 
     @property
     def voice_model(self) -> str:
-        return self._get("CLARK_VOICE_MODEL", self.model)
+        return self._get("JARVIS_VOICE_MODEL", self.model)
 
     @property
     def voice_effort(self) -> str:
-        return self._get("CLARK_VOICE_EFFORT", "low")
+        return self._get("JARVIS_VOICE_EFFORT", "low")
 
     @property
     def voice_id(self) -> str:
         # "Blake", an adult male voice from LiveKit's suggested list.
-        return self._get("CLARK_VOICE_ID", "a167e0f3-df7e-4d52-a9c3-f949145efdab")
+        return self._get("JARVIS_VOICE_ID", "a167e0f3-df7e-4d52-a9c3-f949145efdab")
 
     @property
     def stt_language(self) -> str:
-        return self._get("CLARK_STT_LANGUAGE", "multi")
+        return self._get("JARVIS_STT_LANGUAGE", "multi")
 
     @property
     def tts_language(self) -> str:
-        return self._get("CLARK_TTS_LANGUAGE", "en")
+        return self._get("JARVIS_TTS_LANGUAGE", "en")
 
     @property
     def wake_reply(self) -> str:
-        return self._get("CLARK_WAKE_REPLY", "Yes boss, how can I help you?")
+        return self._get("JARVIS_WAKE_REPLY", "Yes boss, how can I help you?")
 
     @property
     def port(self) -> int:
         try:
-            return int(self._get("CLARK_PORT") or self._get("PORT", "8765"))   # PORT: set by web hosts
+            return int(self._get("JARVIS_PORT") or self._get("PORT", "8765"))   # PORT: set by web hosts
         except ValueError:
             return 8765
 
     @property
     def data_dir(self) -> Path:
-        return Path(self._get("CLARK_DATA_DIR", str(ROOT / "data"))).expanduser()
+        return Path(self._get("JARVIS_DATA_DIR", str(ROOT / "data"))).expanduser()
 
     @property
     def folders(self) -> list[Path]:
-        """Folders JARVIS may read. Separate several with ; in CLARK_FOLDERS."""
+        """Folders JARVIS may read. Separate several with ; in JARVIS_FOLDERS."""
         if self.mode == "cloud":
             return []                                  # a hosted JARVIS never touches files
-        raw = self._get("CLARK_FOLDERS")
+        raw = self._get("JARVIS_FOLDERS")
         if not raw:
             return _phone_folders() if self.mode == "phone" else _default_folders()
         return [Path(p.strip()).expanduser() for p in raw.split(";") if p.strip()]
@@ -187,7 +192,7 @@ class Settings:
 
     @property
     def watchlist_default(self) -> list[str]:
-        raw = self._get("CLARK_WATCHLIST", "RELIANCE.NS,TCS.NS,HDFCBANK.NS,INFY.NS")
+        raw = self._get("JARVIS_WATCHLIST", "RELIANCE.NS,TCS.NS,HDFCBANK.NS,INFY.NS")
         return [s.strip().upper() for s in raw.split(",") if s.strip()]
 
     @property
@@ -208,7 +213,7 @@ class Settings:
 
 
 # Keys that the Settings window and dashboard may write to .env.
-EDITABLE = ("GEMINI_API_KEY", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "CLARK_VOICE_ID",
+EDITABLE = ("GEMINI_API_KEY", "LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "JARVIS_VOICE_ID",
             "EMAIL_ADDRESS", "EMAIL_APP_PASSWORD", "SMTP_HOST")
 
 
@@ -217,6 +222,8 @@ def save_env(updates: dict[str, str], path: Path | None = None) -> None:
     path = path or ROOT / ".env"
     clean = {}
     for key, value in updates.items():
+        if key == "CLARK_VOICE_ID":      # Settings pages from before the rename
+            key = "JARVIS_VOICE_ID"
         if key not in EDITABLE:
             raise ValueError(f"{key} can't be changed here.")
         value = (value or "").strip()

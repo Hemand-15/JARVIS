@@ -1,4 +1,4 @@
-package app.clark.assistant;
+package app.jarvis.assistant;
 
 import android.Manifest;
 import android.app.Notification;
@@ -109,34 +109,34 @@ public class BallService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && "app.clark.assistant.TOGGLE_WAKE".equals(intent.getAction())) {
+        if (intent != null && "app.jarvis.assistant.TOGGLE_WAKE".equals(intent.getAction())) {
             wakeOn = !wakeOn;
-            getSharedPreferences("clark", MODE_PRIVATE).edit().putBoolean("wake", wakeOn).apply();
+            getSharedPreferences("jarvis", MODE_PRIVATE).edit().putBoolean("wake", wakeOn).apply();
             if (wakeOn) resumeWake(300); else if (!busy && recognizer != null) recognizer.cancel();
             say(wakeOn ? "Hey JARVIS is on" : "Hey JARVIS is off. Tap the ball to talk.");
         } else if (running == null) {
-            wakeOn = getSharedPreferences("clark", MODE_PRIVATE).getBoolean("wake", true);
+            wakeOn = getSharedPreferences("jarvis", MODE_PRIVATE).getBoolean("wake", true);
         }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        manager.createNotificationChannel(new NotificationChannel("clark-ball", "JARVIS ball",
+        manager.createNotificationChannel(new NotificationChannel("jarvis-ball", "JARVIS ball",
                 NotificationManager.IMPORTANCE_MIN));
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_IMMUTABLE);
-        Notification note = new Notification.Builder(this, "clark-ball")
+        Notification note = new Notification.Builder(this, "jarvis-ball")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("JARVIS is ready")
                 .setContentText(wakeOn ? "Say \"Hey JARVIS\" or tap the ball" : "Tap the ball and speak")
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null, wakeOn ? "Turn off Hey JARVIS" : "Turn on Hey JARVIS",
                         PendingIntent.getService(this, 1, new Intent(this, BallService.class)
-                                .setAction("app.clark.assistant.TOGGLE_WAKE"), PendingIntent.FLAG_IMMUTABLE)).build())
+                                .setAction("app.jarvis.assistant.TOGGLE_WAKE"), PendingIntent.FLAG_IMMUTABLE)).build())
                 .build();
         if (Build.VERSION.SDK_INT >= 30) {
             startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } else {
             startForeground(7, note);
         }
-        SharedPreferences prefs = getSharedPreferences("clark", MODE_PRIVATE);
+        SharedPreferences prefs = getSharedPreferences("jarvis", MODE_PRIVATE);
         server = prefs.getString("server", "");
         if (server.isEmpty()) server = BuildConfig.SERVER_URL;
         if (tts == null) {
@@ -177,7 +177,7 @@ public class BallService extends Service {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        final SharedPreferences prefs = getSharedPreferences("clark", MODE_PRIVATE);
+        final SharedPreferences prefs = getSharedPreferences("jarvis", MODE_PRIVATE);
         params.x = prefs.getInt("ball_x", 24);
         params.y = prefs.getInt("ball_y", 400);
 
@@ -261,7 +261,7 @@ public class BallService extends Service {
         hush(false);
         if (ttsReady && text != null && !text.isEmpty()) {
             afterSpeech = then;
-            tts.speak(text.replaceAll("[*#_`>]", ""), TextToSpeech.QUEUE_FLUSH, null, "clark");
+            tts.speak(text.replaceAll("[*#_`>]", ""), TextToSpeech.QUEUE_FLUSH, null, "jarvis");
         } else if (then != null) {
             then.run();
         }
@@ -397,7 +397,7 @@ public class BallService extends Service {
         if (body != null) {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
-            c.setRequestProperty("X-Clark", "1");
+            c.setRequestProperty("X-Jarvis", "1");
             try (OutputStream out = c.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
         }
         int code = c.getResponseCode();

@@ -33,3 +33,13 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Python (JARVIS server)
+__pycache__/
+*.pyc
+.env
+data/
+
+# React app (built with: cd react && npm install && npm run build)
+react/node_modules/
+react/dist/

@@ -5,10 +5,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng fonts
     && rm -rf /var/lib/apt/lists/*
 COPY requirements-cloud.txt .
 RUN pip install --no-cache-dir -r requirements-cloud.txt
-COPY clark ./clark
+COPY jarvis ./jarvis
 COPY web ./web
 COPY serve.py .
-ENV CLARK_MODE=cloud CLARK_HOST=0.0.0.0 CLARK_DATA_DIR=/data PYTHONUNBUFFERED=1
+ENV JARVIS_MODE=cloud JARVIS_HOST=0.0.0.0 JARVIS_DATA_DIR=/data PYTHONUNBUFFERED=1
 VOLUME /data
 EXPOSE 8765
 CMD ["python", "serve.py"]

@@ -1,4 +1,4 @@
-package app.clark.assistant;
+package app.jarvis.assistant;
 
 import android.Manifest;
 import android.app.NotificationChannel;
@@ -109,7 +109,7 @@ public class DeviceActions {
                 c.setReadTimeout(120000);
                 if (c.getResponseCode() != 200) { fail(id, "The video couldn't be downloaded (code " + c.getResponseCode() + ")."); return; }
                 ContentValues values = new ContentValues();
-                values.put(MediaStore.Video.Media.DISPLAY_NAME, "clark-" + System.currentTimeMillis() + ".mp4");
+                values.put(MediaStore.Video.Media.DISPLAY_NAME, "jarvis-" + System.currentTimeMillis() + ".mp4");
                 values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
                 values.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/JARVIS");
                 values.put(MediaStore.Video.Media.IS_PENDING, 1);
@@ -389,11 +389,11 @@ public class DeviceActions {
 
     // ---------------------------------------------------------------- the screen (accessibility)
 
-    private interface WithAccess { void run(ClarkAccess access); }
+    private interface WithAccess { void run(JarvisAccess access); }
 
     /** Runs the step if the person has turned JARVIS on under Accessibility; otherwise opens that screen. */
     private void needAccess(String id, WithAccess step) {
-        ClarkAccess access = ClarkAccess.get();
+        JarvisAccess access = JarvisAccess.get();
         if (access == null) {
             try {
                 ctx.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -539,8 +539,8 @@ public class DeviceActions {
             return;
         }
         NotificationManager manager = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        manager.createNotificationChannel(new NotificationChannel("clark", "JARVIS", NotificationManager.IMPORTANCE_DEFAULT));
-        android.app.Notification note = new android.app.Notification.Builder(ctx, "clark")
+        manager.createNotificationChannel(new NotificationChannel("jarvis", "JARVIS", NotificationManager.IMPORTANCE_DEFAULT));
+        android.app.Notification note = new android.app.Notification.Builder(ctx, "jarvis")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(text)

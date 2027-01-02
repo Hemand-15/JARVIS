@@ -1,7 +1,7 @@
 """JARVIS without a window: for a phone (Termux) or a hosted install.
 
     python serve.py            phone: open http://localhost:8765 in Chrome, then "Add to Home screen"
-    CLARK_MODE=cloud CLARK_HOST=0.0.0.0 CLARK_ACCESS_CODE=... python serve.py     hosted
+    JARVIS_MODE=cloud JARVIS_HOST=0.0.0.0 JARVIS_ACCESS_CODE=... python serve.py     hosted
 """
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ import threading
 if sys.version_info < (3, 10):
     sys.exit("JARVIS needs Python 3.10 or newer (in Termux: pkg install python).")
 
-from clark.app import App
-from clark.notifier import PhoneNotifier
-from clark.scheduler import Scheduler
-from clark.server import make_server
+from jarvis.app import App
+from jarvis.notifier import PhoneNotifier
+from jarvis.scheduler import Scheduler
+from jarvis.server import make_server
 
 
 def main() -> int:
@@ -60,6 +60,7 @@ def main() -> int:
         scheduler.stop()
         if notifier:
             notifier.stop()
+        app.mcp.close()
         server.server_close()
     return 0
 

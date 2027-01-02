@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import threading
 
-log = logging.getLogger("clark.notifier")
+log = logging.getLogger("jarvis.notifier")
 
 
 class PhoneNotifier:

@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import logging
+import sys
 import threading
+import time
 from datetime import datetime, timedelta
 
 from .store import stamp
 
-log = logging.getLogger("clark.scheduler")
+log = logging.getLogger("jarvis.scheduler")
 
 
 class Scheduler:
@@ -52,8 +54,31 @@ class Scheduler:
         except Exception as error:
             log.warning("market update failed: %s", error)
 
+    def _alert(self) -> None:
+        """A sound from this device when a timer/reminder lands, so it is heard even with no page open."""
+        def beep() -> None:
+            try:
+                if sys.platform.startswith("win"):
+                    import winsound
+                    for frequency in (880, 1174, 880, 1174):
+                        winsound.Beep(frequency, 350)
+                        time.sleep(0.08)
+                else:
+                    print("\a", flush=True)   # terminal bell (also Termux-friendly)
+            except Exception:
+                pass
+
+        threading.Thread(target=beep, daemon=True).start()
+
     def tick(self) -> None:
-        self.app.planner.collect_due()
+        due = self.app.planner.collect_due()
+        transitions = 0
+        try:
+            transitions = self.app.pomodoro.tick()     # JARVIS's own timer, never the phone clock
+        except Exception:
+            log.exception("pomodoro tick failed")
+        if due or transitions:
+            self._alert()
         due = self.next_market_update()
         if due and due <= self.app.now() and not self._market.locked():
             threading.Thread(target=self._market_in_background, daemon=True).start()

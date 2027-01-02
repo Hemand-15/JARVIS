@@ -54,7 +54,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".ClarkAccess"
+            android:name=".JarvisAccess"
             android:exported="true"
             android:label="JARVIS"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

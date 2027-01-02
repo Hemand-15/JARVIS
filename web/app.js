@@ -2,9 +2,9 @@
 const $ = (selector) => document.querySelector(selector);
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 // Inside the JARVIS Android app the phone itself listens and speaks (WebView has no browser speech).
-const NATIVE = window.ClarkAndroid || null;
+const NATIVE = window.JarvisAndroid || null;
 const CAN_LISTEN = Boolean(SpeechRec || NATIVE);
-const WAKE = /(?:\b(?:hey|hi|hay|hello|ok|okay)[\s,.!-]*(?:clark|clarke|clerk|klark|clack|clock)\b|(?:हे|हेलो|हाय)\s*क्लार्क)[\s,.!?:-]*/i;
+const WAKE = /(?:\b(?:hey|hi|hay|hello|ok|okay)[\s,.!-]*(?:jarvis|jarvise|clerk|klark|clack|clock)\b|(?:हे|हेलो|हाय)\s*(?:जार्विस|क्लार्क))[\s,.!?:-]*/i;
 const IDLE_SECONDS = 60;
 let status = { brain: false, voice: false, wake_reply: "Yes boss, how can I help you?" };
 
@@ -22,7 +22,7 @@ function el(tag, props = {}, ...children) {
 async function api(path, body, method) {
   const options = { method: method || (body ? "POST" : "GET"), headers: {} };
   if (options.method !== "GET") {
-    options.headers = { "Content-Type": "application/json", "X-Clark": "1" };
+    options.headers = { "Content-Type": "application/json", "X-Jarvis": "1" };
     options.body = JSON.stringify(body || {});
   }
   let response;
@@ -63,7 +63,7 @@ function bubble(who, text, id) {
 
 let viewerLoading = null;
 function loadViewer() {
-  if (window.ClarkViewer) return Promise.resolve();
+  if (window.JarvisViewer) return Promise.resolve();
   viewerLoading ||= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "/viewer.js";
@@ -83,7 +83,7 @@ function showMedia(node, item) {
   }
   const holder = el("div", { className: "creation model", textContent: "Loading 3D model…" });
   node.append(holder, el("em", { textContent: "Drag to turn it, pinch or scroll to zoom." }), save);
-  loadViewer().then(() => { holder.textContent = ""; window.ClarkViewer.show(holder, item.url); })
+  loadViewer().then(() => { holder.textContent = ""; window.JarvisViewer.show(holder, item.url); })
     .catch(error => { holder.textContent = error.message; });
 }
 
@@ -92,7 +92,7 @@ async function ask(message) {
   setState("thinking", "Thinking…");
   try {
     const result = await api("/api/chat", { message });
-    const node = bubble("clark", result.reply);
+    const node = bubble("jarvis", result.reply);
     if (result.actions?.length) node.append(el("em", { textContent: "Used: " + result.actions.join(", ") }));
     for (const source of result.sources || []) {
       if (/^https?:\/\//.test(source.url)) node.append(el("a", { href: source.url, target: "_blank", rel: "noopener noreferrer", textContent: source.title }));
@@ -103,7 +103,7 @@ async function ask(message) {
     refreshAll();
     return result.reply;
   } catch (error) {
-    const node = bubble("clark", error.message);
+    const node = bubble("jarvis", error.message);
     node.classList.add("error");
     lastFailed = true;
     return error.message;
@@ -154,6 +154,28 @@ function speak(text) {
     speechSynthesis.cancel();
     speechSynthesis.speak(utterance);
   });
+}
+
+/* An audible alarm for timers/reminders, so the end is heard even if nobody reads the toast. */
+function alarmSound() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = alarmSound.ctx || (alarmSound.ctx = new Ctx());
+    ctx.resume();
+    [0, 0.45, 0.9].forEach((off) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + off);
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + off + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + off + 0.35);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + off);
+      osc.stop(ctx.currentTime + off + 0.4);
+    });
+  } catch { /* browsers may block sound before any tap on the page */ }
 }
 
 /* ---------- "Hey JARVIS" standby ---------- */
@@ -212,7 +234,7 @@ function startStandby() {
 function setWake(on) {
   if (on && (!SpeechRec || NATIVE)) { toast("“Hey JARVIS” needs Google Chrome or Microsoft Edge.", true); return; }
   wake.on = on;
-  saved("clark-wake", on ? "1" : "0");
+  saved("jarvis-wake", on ? "1" : "0");
   $("#wake").setAttribute("aria-pressed", String(on));
   $("#wake").textContent = `“Hey JARVIS”: ${on ? "on" : "off"}`;
   if (on) startStandby(); else { stopStandby(); if (voice.mode === "off") restState(); }
@@ -231,7 +253,7 @@ async function activate(command = "") {
   let greeting = Promise.resolve();
   const greeted = !command;
   if (greeted) {
-    bubble("clark", status.wake_reply);
+    bubble("jarvis", status.wake_reply);
     setState("speaking", status.wake_reply);
     greeting = speak(status.wake_reply);
   }
@@ -299,7 +321,7 @@ async function browserConversation(command, run, greeted = false) {
   }
   voice.mode = "browser";
   if (!command && !greeted) {
-    bubble("clark", status.wake_reply);
+    bubble("jarvis", status.wake_reply);
     setState("speaking", status.wake_reply);
     await speak(status.wake_reply);
   }
@@ -309,7 +331,7 @@ async function browserConversation(command, run, greeted = false) {
       command = await listenOnce(9000);
     }
     if (run !== voice.run) return;
-    if (!command || /^(stop|bye|goodbye|that's all|thank you clark|go to sleep)[.!]?$/i.test(command)) break;
+    if (!command || /^(stop|bye|goodbye|that's all|thank you jarvis|go to sleep)[.!]?$/i.test(command)) break;
     const reply = await ask(command);
     command = "";
     if (run !== voice.run) return;
@@ -346,7 +368,7 @@ async function startLiveKit(command, run, greeted = false, greeting = Promise.re
   room.on(RoomEvent.Disconnected, () => { if (voice.room === room) stopVoice(); });
   room.registerTextStreamHandler("lk.transcription", async (reader, participant) => {
     const id = reader.info.attributes?.["lk.segment_id"] || reader.info.id;
-    const who = participant.identity === room.localParticipant.identity ? "me" : "clark";
+    const who = participant.identity === room.localParticipant.identity ? "me" : "jarvis";
     let text = "";
     for await (const chunk of reader) {
       text += chunk;
@@ -398,7 +420,8 @@ async function pollNotifications() {
   for (const note of notifications) {
     lastNote = note.id;
     if (first) continue;
-    toast(`${note.title}\n${note.body}`, note.kind === "reminder");
+    if (note.kind === "pomodoro" || note.kind === "reminder") alarmSound();
+    toast(`${note.title}\n${note.body}`, note.kind === "reminder" || note.kind === "pomodoro");
     if (window.Notification?.permission === "granted") new Notification(`JARVIS: ${note.title}`, { body: note.body });
     // The voice agent reads it during a LiveKit call; otherwise the browser does.
     if (voice.mode === "off" && !note.spoken_by) {
@@ -765,7 +788,7 @@ function buildQuick() {
 /* ---------- the phone: work for the Android app to carry out ---------- */
 function startDeviceLoop() {
   if (!NATIVE || !NATIVE.run) return;
-  window.clarkDeviceResult = (id, ok, data) => {
+  window.jarvisDeviceResult = (id, ok, data) => {
     api("/api/device/result", { id, ok, data }).catch(() => {});
   };
   (async function loop() {
@@ -781,7 +804,7 @@ function startDeviceLoop() {
 }
 
 (async function start() {
-  window.__clarkReady = true;      // the app checks this to know the real page (not Render's waking-up page) is showing
+  window.__jarvisReady = true;      // the app checks this to know the real page (not Render's waking-up page) is showing
   if (NATIVE) document.body.dataset.app = "android";
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -793,9 +816,9 @@ function startDeviceLoop() {
   if (status.mode === "phone") startDeviceLoop();
   if (NATIVE?.changeServer) $("#change-server").addEventListener("click", () => NATIVE.changeServer());
   if (NATIVE?.setup) $("#phone-access").addEventListener("click", () => NATIVE.setup());
-  bubble("clark", "Hello boss. Say “Hey JARVIS”, tap Talk, or type below.");
+  bubble("jarvis", "Hello boss. Say “Hey JARVIS”, tap Talk, or type below.");
   restState();
-  if (saved("clark-wake") === "1") setWake(true);
+  if (saved("jarvis-wake") === "1") setWake(true);
   setInterval(() => guard(pollNotifications)(), 5000);
   setInterval(refreshAll, 20000);
   setInterval(() => $("#tab-markets").classList.contains("on") && guard(loadMarkets)(), 120000);

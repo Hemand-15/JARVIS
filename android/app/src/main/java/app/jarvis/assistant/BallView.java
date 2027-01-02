@@ -1,4 +1,4 @@
-package app.clark.assistant;
+package app.jarvis.assistant;
 
 import android.content.Context;
 import android.graphics.Canvas;

@@ -11,14 +11,16 @@ from .brain import BrainError
 from .creations import ThreeDError
 from .computer import ALIASES, SITES, Computer, LaunchError
 from .files import FileError
+from .knowledge import CATEGORIES, PRIORITIES
+from .mcp import McpError
 from .messaging import OWNER_WORDS, ContactError, valid_email
 from .phone import PhoneError
 from .screen import ScreenError
 
-log = logging.getLogger("clark.tools")
+log = logging.getLogger("jarvis.tools")
 S, N, B = {"type": "string"}, {"type": "number"}, {"type": "boolean"}
 KNOWN_ERRORS = (ValueError, FileError, LaunchError, internet.WebError, BrainError, ContactError,
-                PhoneError, ScreenError, ThreeDError)
+                PhoneError, ScreenError, ThreeDError, McpError)
 
 
 def choice(*values):
@@ -72,12 +74,40 @@ class Toolbox:
                         and mode in getattr(value, "modes", ("desktop", "phone", "cloud"))}
 
     def schemas(self, voice: bool = False) -> list[dict]:
-        return [m.spec for m in self.methods.values()]
+        specs = [m.spec for m in self.methods.values()]
+        try:
+            specs += self.app.mcp.tools()   # external MCP skill libraries, when configured
+        except Exception as error:          # a broken MCP server must never break chat
+            log.warning("MCP tool discovery failed: %s", error)
+        return specs
+
+    def _run_mcp(self, name: str, arguments: dict, s: Session) -> tuple[str, bool]:
+        """Runs an external MCP tool (server__tool): web data in, send-guard applied."""
+        if not self.app.mcp.has_tool(name):
+            return f"There is no tool called {name}.", True
+        if s.private or s.untrusted:
+            return SEND_GUARD, True
+        try:
+            text, failed = self.app.mcp.call(name, arguments)
+        except McpError as error:
+            return str(error), True
+        except Exception as error:
+            log.exception("MCP tool %s failed", name)
+            return f"That failed: {type(error).__name__}: {error}", True
+        s.untrusted = True
+        s.actions.append(name.replace("_", " "))
+        return text[:24000], failed
+
+    @tool("Which external MCP skill-library servers are configured and connected, and what "
+          "tools each offers (names like server__tool). Use when asked about MCP or skills.")
+    def mcp_status(self, s):
+        return {"servers": self.app.mcp.status(),
+                "example_config": "data/mcp.json with {\"mcpServers\": {\"name\": {\"url\": ...} or {\"command\": ..., \"args\": [...]}}}"}
 
     def run(self, name: str, arguments: dict, session: Session) -> tuple[str, bool]:
         method = self.methods.get(name)
         if not method:
-            return f"There is no tool called {name}.", True
+            return self._run_mcp(name, arguments or {}, session)
         schema = method.spec["input_schema"]
         clean = {k: v for k, v in (arguments or {}).items()
                  if k in schema["properties"] and v is not None}
@@ -146,6 +176,126 @@ class Toolbox:
         if not self.app.store.execute("DELETE FROM memories WHERE id=?", (int(memory_id),)):
             raise ValueError("No memory has that id.")
         return {"forgotten": int(memory_id)}
+
+    # ---------- knowledge the user teaches JARVIS, and memory search ----------
+    @tool("Teach JARVIS a lasting piece of knowledge (a project, study topic, preference, "
+          "person or fact) with a clear title, so it can recall it later. Use when the user "
+          "says teach/learn/remember that JARVIS should know something. Never store passwords.",
+          ("title", "content"), title=S, content=S,
+          category=choice(*CATEGORIES), tags=S)
+    def teach_knowledge(self, s, title, content, category="general", tags=""):
+        if s.private:
+            raise ValueError("I won't learn things right after reading a file. Ask again.")
+        return self.app.knowledge.learn(title, content, category, tags)
+
+    @tool("Recall knowledge and memories relevant to a question. Call this before answering "
+          "anything personal or taught. Empty query returns the most recent knowledge.",
+          query=S, category=choice(*CATEGORIES))
+    def recall_knowledge(self, s, query="", category=""):
+        return {"knowledge": self.app.knowledge.recall(query, category),
+                "memories": self.app.knowledge.search_memories(query)}
+
+    @tool("List everything JARVIS has been taught, optionally in one category.",
+          category=choice(*CATEGORIES))
+    def list_knowledge(self, s, category=""):
+        return {"knowledge": self.app.knowledge.list_entries(category)}
+
+    @tool("Forget one taught knowledge entry by id or title. Only when the user clearly asks.",
+          ("entry",), entry=S)
+    def forget_knowledge(self, s, entry):
+        return self.app.knowledge.forget(entry)
+
+    @tool("Summarise what JARVIS knows about the user: memories, taught knowledge by "
+          "category, and open tasks. Use for 'what do you know about me'.")
+    def user_profile(self, s):
+        return self.app.user_profile()
+
+    # ---------- tasks (to-dos, separate from routines) ----------
+    @tool("Add a to-do task. Due date is YYYY-MM-DD; priority low, normal, high or urgent.",
+          ("title",), title=S, notes=S, due=S, priority=choice(*PRIORITIES))
+    def add_task(self, s, title, notes="", due=None, priority="normal"):
+        return self.app.tasks.add(title, notes, due, priority)
+
+    @tool("List tasks: open (default), done, all, or overdue.",
+          status=choice("open", "done", "all", "overdue"))
+    def list_tasks(self, s, status="open"):
+        return self.app.tasks.list_tasks(status)
+
+    @tool("Mark a task done by id or title.", ("task",), task=S)
+    def complete_task(self, s, task):
+        return self.app.tasks.complete(task)
+
+    @tool("Delete a task by id or title. Only when the user clearly asks.", ("task",), task=S)
+    def delete_task(self, s, task):
+        return self.app.tasks.delete(task)
+
+    # ---------- everyday skills: maths, units, weather, device, briefing ----------
+    @tool("Calculate an arithmetic expression exactly (numbers, + - * / // % **, brackets, "
+          "sqrt, abs, round, pow, log, min, max). Always use this for sums, never mental maths.",
+          ("expression",), expression=S)
+    def calculate(self, s, expression):
+        return self.app.skills.calculate(expression)
+
+    @tool("Convert units: length (mm cm m km inch ft yd mile), weight (g kg lb oz tonne), "
+          "volume (ml l gal), data (b kb mb gb tb), temperature (c f k).",
+          ("value", "from_unit", "to_unit"), value=N, from_unit=S, to_unit=S)
+    def convert_units(self, s, value, from_unit, to_unit):
+        return self.app.skills.convert_units(value, from_unit, to_unit)
+
+    @tool("Current weather and the next 3 days for a place (city name). No key needed.",
+          ("place",), place=S)
+    def get_weather(self, s, place):
+        if s.private:
+            raise ValueError(GUARD)
+        s.untrusted = True
+        return self.app.skills.get_weather(place)
+
+    @tool("This device's health: system, CPU count, disk space and uptime.")
+    def system_status(self, s):
+        return self.app.skills.system_status()
+
+    @tool("Morning briefing like a chief of staff: greeting, today's routines, next reminders, "
+          "open and overdue tasks, plus weather for place and market headlines when available. "
+          "Use for 'brief me', 'what's today', 'what do I need to know'.", place=S)
+    def morning_briefing(self, s, place=""):
+        if s.private and place:
+            raise ValueError(GUARD)
+        s.untrusted = True   # weather/markets inside the briefing are web data
+        return self.app.morning_briefing(place)
+
+    # ---------- JARVIS's own timer / Pomodoro (never the phone clock) ----------
+    @tool("Set a plain one-shot countdown timer in JARVIS itself for the given minutes, and "
+          "JARVIS alerts when it finishes. Use for 'set a timer for 5 minutes' and similar. "
+          "This is NOT a phone clock/alarm.", ("minutes",),
+          minutes={**N, "description": "how long, in minutes (fractions allowed)"}, label=S)
+    def set_timer(self, s, minutes, label="Timer"):
+        return self.app.pomodoro.set_timer(minutes, label)
+
+
+    @tool("Start JARVIS's own Pomodoro focus timer. JARVIS itself tracks time and notifies at "
+          "each phase end - do NOT use any phone alarm/clock app for this. Defaults: 25 min "
+          "focus, 5 min break, 4 cycles.", label=S,
+          focus_minutes={**N, "description": "focus length in minutes, default 25"},
+          break_minutes={**N, "description": "break length in minutes, default 5"},
+          cycles={**N, "description": "number of focus cycles, default 4"})
+    def start_pomodoro(self, s, label="", focus_minutes=25, break_minutes=5, cycles=4):
+        return self.app.pomodoro.start(label, focus_minutes, break_minutes, cycles)
+
+    @tool("Status of JARVIS's Pomodoro timer: phase (focus/break), cycle and time left.")
+    def pomodoro_status(self, s):
+        return self.app.pomodoro.status()
+
+    @tool("Pause JARVIS's running Pomodoro timer.")
+    def pause_pomodoro(self, s):
+        return self.app.pomodoro.pause()
+
+    @tool("Resume JARVIS's paused Pomodoro timer.")
+    def resume_pomodoro(self, s):
+        return self.app.pomodoro.resume()
+
+    @tool("Stop and cancel JARVIS's Pomodoro timer. Only when the user clearly asks.")
+    def stop_pomodoro(self, s):
+        return self.app.pomodoro.stop()
 
     # ---------- markets ----------
     @tool("Latest levels of Indian and world indices, currency, gold, oil and bitcoin.")

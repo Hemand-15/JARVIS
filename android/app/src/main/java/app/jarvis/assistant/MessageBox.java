@@ -1,4 +1,4 @@
-package app.clark.assistant;
+package app.jarvis.assistant;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -23,7 +23,7 @@ public class MessageBox {
     private final float density;
 
     private LinearLayout card;
-    private TextView youLine, clarkLine;
+    private TextView youLine, jarvisLine;
     private WindowManager.LayoutParams params;
     private boolean attached = false;
     private final Runnable hide = this::dismiss;
@@ -87,21 +87,21 @@ public class MessageBox {
         youParams.topMargin = dp(8);
         card.addView(youLine, youParams);
 
-        clarkLine = text(15, Color.WHITE, Typeface.NORMAL);
-        clarkLine.setMaxLines(9);
-        clarkLine.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams clarkParams = new LinearLayout.LayoutParams(
+        jarvisLine = text(15, Color.WHITE, Typeface.NORMAL);
+        jarvisLine.setMaxLines(9);
+        jarvisLine.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams jarvisParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        clarkParams.topMargin = dp(6);
-        card.addView(clarkLine, clarkParams);
+        jarvisParams.topMargin = dp(6);
+        card.addView(jarvisLine, jarvisParams);
     }
 
     /** Shows (or updates) the card next to the ball. Empty {@code you} hides that line. */
-    public void show(String you, String clark, int ballX, int ballY, int ballSize) {
+    public void show(String you, String jarvis, int ballX, int ballY, int ballSize) {
         if (card == null) build();
         youLine.setText(you == null || you.isEmpty() ? "" : "You: " + you);
         youLine.setVisibility(you == null || you.isEmpty() ? View.GONE : View.VISIBLE);
-        clarkLine.setText(clark == null ? "" : clark);
+        jarvisLine.setText(jarvis == null ? "" : jarvis);
 
         DisplayMetrics screen = context.getResources().getDisplayMetrics();
         int width = Math.min(dp(340), Math.round(screen.widthPixels * 0.88f));

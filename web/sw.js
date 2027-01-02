@@ -1,5 +1,5 @@
 // Keeps JARVIS's page available when the connection drops. Data (the /api calls) is never cached.
-const CACHE = "clark-shell-v1";
+const CACHE = "jarvis-shell-v1";
 const SHELL = ["/", "/style.css", "/app.js", "/ball.js", "/manifest.webmanifest", "/icon-192.png"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

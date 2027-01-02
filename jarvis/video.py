@@ -31,9 +31,9 @@ WINDOWS_SPEECH_MANY = """
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-$genders = @($env:CLARK_GENDERS -split ',')
+$genders = @($env:JARVIS_GENDERS -split ',')
 $n = 0
-foreach ($txt in (Get-ChildItem -LiteralPath $env:CLARK_DIR -Filter 'scene*.txt' | Sort-Object Name)) {
+foreach ($txt in (Get-ChildItem -LiteralPath $env:JARVIS_DIR -Filter 'scene*.txt' | Sort-Object Name)) {
   $g = if ($n -lt $genders.Count -and $genders[$n] -eq 'female') { [System.Speech.Synthesis.VoiceGender]::Female } else { [System.Speech.Synthesis.VoiceGender]::Male }
   try { $s.SelectVoiceByHints($g) } catch {}
   $n++
@@ -47,10 +47,10 @@ WINDOWS_SPEECH = """
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-$g = if ($env:CLARK_GENDER -eq 'female') { [System.Speech.Synthesis.VoiceGender]::Female } else { [System.Speech.Synthesis.VoiceGender]::Male }
+$g = if ($env:JARVIS_GENDER -eq 'female') { [System.Speech.Synthesis.VoiceGender]::Female } else { [System.Speech.Synthesis.VoiceGender]::Male }
 try { $s.SelectVoiceByHints($g) } catch {}
-$s.SetOutputToWaveFile($env:CLARK_WAV)
-$s.Speak([System.IO.File]::ReadAllText($env:CLARK_TXT, [System.Text.Encoding]::UTF8))
+$s.SetOutputToWaveFile($env:JARVIS_WAV)
+$s.Speak([System.IO.File]::ReadAllText($env:JARVIS_TXT, [System.Text.Encoding]::UTF8))
 $s.Dispose()
 """
 
@@ -70,7 +70,7 @@ def system_speech(text: str, wav: Path, gender: str = "male") -> bool:
     """Speak text into a sound file. Text travels in a file, never in a command."""
     source = wav.with_suffix(".txt")
     source.write_text(text, encoding="utf-8")
-    environment = {**os.environ, "CLARK_TXT": str(source), "CLARK_WAV": str(wav), "CLARK_GENDER": gender}
+    environment = {**os.environ, "JARVIS_TXT": str(source), "JARVIS_WAV": str(wav), "JARVIS_GENDER": gender}
     if sys.platform == "win32":
         command = ["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_SPEECH]
     elif sys.platform == "darwin":
@@ -112,7 +112,7 @@ def system_speech_many(texts: list[str], wavs: list[Path], genders: list[str] | 
     folder = wavs[0].parent
     for number, (text, wav) in enumerate(zip(texts, wavs)):
         wav.with_name(f"scene{number:04d}.txt").write_text(text, encoding="utf-8")
-    environment = {**os.environ, "CLARK_DIR": str(folder), "CLARK_GENDERS": ",".join(genders or [])}
+    environment = {**os.environ, "JARVIS_DIR": str(folder), "JARVIS_GENDERS": ",".join(genders or [])}
     try:
         subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_SPEECH_MANY],
                        env=environment, check=True, capture_output=True, timeout=300)

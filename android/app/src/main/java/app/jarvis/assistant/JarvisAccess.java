@@ -1,4 +1,4 @@
-package app.clark.assistant;
+package app.jarvis.assistant;
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Bitmap;
@@ -17,14 +17,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Lets JARVIS see the screen and tap, type and scroll in other apps. Turned on by the person in Settings. */
-public class ClarkAccess extends AccessibilityService {
+public class JarvisAccess extends AccessibilityService {
 
     public interface Result { void done(boolean ok, Object data); }
 
-    private static ClarkAccess instance;
+    private static JarvisAccess instance;
 
     /** The running service, or null when the person has not turned it on. */
-    public static ClarkAccess get() { return instance; }
+    public static JarvisAccess get() { return instance; }
 
     @Override protected void onServiceConnected() { instance = this; }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }

@@ -186,7 +186,7 @@
 
       <div class="tab" id="tab-access">
         <div class="card not-cloud" id="card-folders"><h2>Folders JARVIS can read</h2><ul id="folders" class="list"></ul>
-          <p class="muted small">Change this with CLARK_FOLDERS in the .env file. Text from a file you ask about is sent to Gemini to answer you. JARVIS never deletes files or opens password and key files.</p></div>
+          <p class="muted small">Change this with JARVIS_FOLDERS in the .env file. Text from a file you ask about is sent to Gemini to answer you. JARVIS never deletes files or opens password and key files.</p></div>
         <div class="card"><h2>Keys</h2>
           <p class="muted small">Paste a key and press Save. Keys stay on this computer and are never shown again. Leave a box empty to keep what is saved.</p>
           <form id="keys-form" class="stack">
@@ -194,7 +194,7 @@
             <input class="only-desktop" name="LIVEKIT_URL" placeholder="LiveKit URL, e.g. wss://yourproject.livekit.cloud" autocomplete="off">
             <input class="only-desktop" name="LIVEKIT_API_KEY" type="password" placeholder="LiveKit API key" autocomplete="off">
             <input class="only-desktop" name="LIVEKIT_API_SECRET" type="password" placeholder="LiveKit API secret" autocomplete="off">
-            <input class="only-desktop" name="CLARK_VOICE_ID" placeholder="Optional: LiveKit voice ID" autocomplete="off">
+            <input class="only-desktop" name="JARVIS_VOICE_ID" placeholder="Optional: LiveKit voice ID" autocomplete="off">
             <input name="EMAIL_ADDRESS" placeholder="Your email address (so JARVIS can send mail for you)" autocomplete="off">
             <input name="EMAIL_APP_PASSWORD" type="password" placeholder="Email app password (Gmail: myaccount.google.com/apppasswords)" autocomplete="off">
             <div class="row"><button class="primary">Save keys</button></div>

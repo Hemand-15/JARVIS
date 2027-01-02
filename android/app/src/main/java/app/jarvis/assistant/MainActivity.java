@@ -1,4 +1,4 @@
-package app.clark.assistant;
+package app.jarvis.assistant;
 
 import android.Manifest;
 import android.app.Activity;
@@ -62,7 +62,7 @@ import java.util.Map;
 /** Shows the hosted JARVIS and carries out the phone actions JARVIS asks for. */
 public class MainActivity extends Activity {
 
-    private static final String PREFS = "clark";
+    private static final String PREFS = "jarvis";
     private static final String KEY_SERVER = "server";
     private static final int REQ_PERMISSION = 100;
     private static final int REQ_PHOTO = 200;
@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " ClarkAndroid/1.0");
+        s.setUserAgentString(s.getUserAgentString() + " JarvisAndroid/1.0");
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Couldn't save the file", Toast.LENGTH_SHORT).show();
             }
         });
-        web.addJavascriptInterface(new Bridge(), "ClarkAndroid");
+        web.addJavascriptInterface(new Bridge(), "JarvisAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
 
@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
     private void offerExtras(boolean force) {
         final SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         final boolean files = Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager();
-        final boolean screen = ClarkAccess.get() != null;
+        final boolean screen = JarvisAccess.get() != null;
         if (files && screen) {
             if (force) Toast.makeText(this, "Files and screen access are both on.", Toast.LENGTH_SHORT).show();
             return;
@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
     /** A sleeping free server shows a waiting page; keep reloading until the real JARVIS page appears. */
     private void checkLoaded() {
         if (isFinishing() || !error.isEmpty() || ++checks > 15) return;
-        web.evaluateJavascript("window.__clarkReady === true", value -> {
+        web.evaluateJavascript("window.__jarvisReady === true", value -> {
             if (!"true".equals(value)) web.reload();
             web.postDelayed(this::checkLoaded, 12000);
         });
@@ -242,12 +242,12 @@ public class MainActivity extends Activity {
 
     private void askForServer(boolean cancelable) {
         final EditText box = new EditText(this);
-        box.setHint("https://your-clark.example.com");
+        box.setHint("https://your-jarvis.example.com");
         box.setSingleLine(true);
         box.setText(server);
         new AlertDialog.Builder(this)
                 .setTitle("JARVIS address")
-                .setMessage("Type the address of your JARVIS, for example https://clark.onrender.com")
+                .setMessage("Type the address of your JARVIS, for example https://jarvis.onrender.com")
                 .setView(box)
                 .setCancelable(cancelable)
                 .setPositiveButton("Connect", (d, w) -> {
@@ -287,9 +287,9 @@ public class MainActivity extends Activity {
                     + "<h2>JARVIS can't be reached</h2><p>Check the internet, then try again.</p>"
                     + "<p style='opacity:.6;font-size:13px'>" + error.replace("<", "&lt;") + "</p>"
                     + "<p><button style='font-size:18px;padding:12px 28px;border-radius:12px;border:0;background:#2f7bff;color:white' "
-                    + "onclick='ClarkAndroid.retry()'>Try again</button></p>"
+                    + "onclick='JarvisAndroid.retry()'>Try again</button></p>"
                     + "<p><button style='font-size:15px;padding:10px 20px;border-radius:12px;border:1px solid #2f7bff;background:none;color:#9cc2ff' "
-                    + "onclick='ClarkAndroid.changeServer()'>Change address</button></p></body></html>";
+                    + "onclick='JarvisAndroid.changeServer()'>Change address</button></p></body></html>";
             view.loadDataWithBaseURL(null, page, "text/html", "utf-8", null);
         }
     }
@@ -350,7 +350,7 @@ public class MainActivity extends Activity {
         if (data == null) payload = "null";
         else if (data instanceof JSONObject || data instanceof JSONArray) payload = data.toString();
         else payload = quote(String.valueOf(data));
-        js("window.clarkDeviceResult(" + quote(id) + "," + ok + "," + payload + ")");
+        js("window.jarvisDeviceResult(" + quote(id) + "," + ok + "," + payload + ")");
     }
 
     private void fail(String id, String message) { reply(id, false, message); }
@@ -406,7 +406,7 @@ public class MainActivity extends Activity {
         public void speak(final String text) {
             runOnUiThread(() -> {
                 if (!ttsReady) { js("window.onNativeSpoken && window.onNativeSpoken()"); return; }
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "clark");
+                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis");
             });
         }
 
@@ -497,7 +497,7 @@ public class MainActivity extends Activity {
         if (photoId != null) { fail(id, "The camera is already open."); return; }
         try {
             ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, "clark-" + System.currentTimeMillis() + ".jpg");
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, "jarvis-" + System.currentTimeMillis() + ".jpg");
             values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             photoUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
             if (photoUri == null) { fail(id, "Couldn't prepare a place for the photo."); return; }

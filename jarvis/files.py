@@ -110,7 +110,7 @@ class FileAccess:
     def check(self, raw: str) -> Path:
         """Return the real path if JARVIS is allowed to use it, else raise."""
         if not self.roots:
-            raise FileError("No folders are shared with me. Set CLARK_FOLDERS in the .env file.")
+            raise FileError("No folders are shared with me. Set JARVIS_FOLDERS in the .env file.")
         given = Path(str(raw).strip().strip('"')).expanduser()
         if not given.is_absolute():
             # Accept "Documents/report.docx" as well as a path inside a shared folder.

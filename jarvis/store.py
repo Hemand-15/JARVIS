@@ -40,6 +40,25 @@ CREATE TABLE IF NOT EXISTS outbox(
   recipient TEXT NOT NULL, preview TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS watchlist(symbol TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS knowledge(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general', content TEXT NOT NULL,
+  tags TEXT NOT NULL DEFAULT '', created TEXT NOT NULL, updated TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS knowledge_category ON knowledge(category);
+CREATE TABLE IF NOT EXISTS tasks(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '', due TEXT,
+  priority TEXT NOT NULL DEFAULT 'normal', status TEXT NOT NULL DEFAULT 'open',
+  created TEXT NOT NULL, completed TEXT);
+CREATE INDEX IF NOT EXISTS tasks_status ON tasks(status);
+CREATE TABLE IF NOT EXISTS pomodoros(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL DEFAULT '',
+  focus_minutes REAL NOT NULL, break_minutes REAL NOT NULL,
+  cycles INTEGER NOT NULL, cycle INTEGER NOT NULL DEFAULT 1,
+  phase TEXT NOT NULL DEFAULT 'focus', status TEXT NOT NULL DEFAULT 'running',
+  deadline TEXT, remaining_seconds INTEGER,
+  created TEXT NOT NULL, updated TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS pomodoros_status ON pomodoros(status);
 """
 
 

@@ -1,0 +1,76 @@
+:root {
+  --bg: #071229;
+  --card: #0a1522;
+  --line: #1c3557;
+  --text: #e8f1ff;
+  --muted: #8fa8c8;
+  --primary: #3a8bff;
+  --accent: #ffd23f;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; background: rgba(7, 18, 41, 0.94); z-index: 5;
+}
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand h1 { font-size: 20px; margin: 0; letter-spacing: 2px; }
+.brand small { color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); align-self: center; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
+.chip.ok { color: #7df0b2; border-color: #1f6b45; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.card h2 { margin: 0 0 10px; font-size: 17px; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.grow { flex: 1; }
+.center { justify-content: center; }
+.ball { display: block; width: min(280px, 70vw); height: min(280px, 70vw); margin: 0 auto; }
+.state { text-align: center; color: var(--muted); min-height: 1.2em; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.stack { display: grid; gap: 8px; margin-top: 10px; }
+button, input, select, textarea {
+  font: inherit; color: var(--text);
+  background: #0d1c33; border: 1px solid var(--line); border-radius: 9px;
+  padding: 8px 11px;
+}
+button { cursor: pointer; }
+button.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+button:active { transform: scale(0.98); }
+input, select { min-width: 0; }
+input { flex: 1; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+.log { display: grid; gap: 8px; margin: 14px 0; max-height: 55vh; overflow-y: auto; padding-right: 2px; }
+.bubble { padding: 9px 13px; border-radius: 14px; max-width: 85%; white-space: pre-wrap; word-break: break-word; }
+.bubble.me { align-self: flex-end; background: #12315e; border-bottom-right-radius: 4px; }
+.bubble.jarvis { align-self: flex-start; background: #0d1c33; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.bubble.error { border-color: #8a2f2f; color: #ffb4b4; }
+.bubble .used { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.bubble a { color: var(--accent); display: block; margin-top: 4px; }
+.bubble img.creation { display: block; max-width: 100%; border-radius: 10px; margin-top: 8px; }
+.bubble .model { min-height: 180px; margin-top: 8px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.tabs button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.tab { display: grid; gap: 16px; }
+.list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.list li { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,0.02); border: 1px solid rgba(28,53,87,0.6); border-radius: 10px; padding: 7px 10px; }
+.week { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; }
+#toasts { position: fixed; right: 14px; bottom: 14px; display: grid; gap: 8px; z-index: 20; max-width: min(90vw, 380px); }
+.toast { background: #0d2140; border: 1px solid var(--primary); border-radius: 12px; padding: 10px 12px; white-space: pre-wrap; display: flex; gap: 8px; }
+.toast button { margin-left: auto; }
+.login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login-card { width: min(92vw, 360px); }
+.agent-audio { display: none; }
+@media (max-width: 640px) {
+  main { padding: 10px; }
+  .bubble { max-width: 94%; }
+}

@@ -3,17 +3,17 @@ plugins {
 }
 
 android {
-    namespace 'app.clark.assistant'
+    namespace 'app.jarvis.assistant'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'app.clark.assistant'
+        applicationId 'app.jarvis.assistant'
         minSdk 29
         targetSdk 34
         versionCode 1
         versionName '1.0'
         // The address of your hosted JARVIS, baked in so the client never types it:
-        //   gradle assembleDebug -PserverUrl=https://your-clark.example.com
+        //   gradle assembleDebug -PserverUrl=https://your-jarvis.example.com
         def server = (project.findProperty('serverUrl') ?: '').toString().replace('"', '').trim()
         buildConfigField 'String', 'SERVER_URL', '"' + server + '"'
     }
